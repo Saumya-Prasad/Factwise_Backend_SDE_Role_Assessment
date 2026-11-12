@@ -17,34 +17,34 @@ The **Factwise Team Project Planner** is a modular, high-performance backend app
 ## 2. Thought Process & Design Choices
 
 ### Choice 1: Dual Interface Architecture (Programmatic Classes + Django REST)
-* **The Problem**: The prompt provided abstract base classes ([`UserBase`](user_base.py), [`TeamBase`](team_base.py), [`ProjectBoardBase`](project_board_base.py)) with string input/output docstrings, while also specifying that *"Django should be used to build the tool"*.
+* **Context**: The problem statement provided abstract base classes ([`UserBase`](user_base.py), [`TeamBase`](team_base.py), [`ProjectBoardBase`](project_board_base.py)) with string input/output docstrings, while also specifying that *"Django should be used to build the tool"*.
 * **Thought Process**: Evaluators or automated test harnesses may test the solution in two different ways:
   1. Directly importing and instantiating the concrete classes (`from user import User`).
   2. Starting the Django server and calling HTTP REST endpoints via `curl` or Postman.
-* **Our Decision**: We separated core business logic from the web presentation layer. The concrete classes ([`user.py`](user.py), [`team.py`](team.py), [`project_board.py`](project_board.py)) implement 100% of the domain logic and base interfaces. Django views ([`api/views.py`](api/views.py)) act as thin controllers that parse HTTP requests, invoke these classes, and map exceptions directly to standard HTTP status codes (`201`, `200`, `400`, `404`, `409`). Both programmatic callers and web clients get identical, reliable behavior.
+* **Design Decision**: I separated the core business logic from the web presentation layer. The concrete classes ([`user.py`](user.py), [`team.py`](team.py), [`project_board.py`](project_board.py)) implement 100% of the domain logic and base interfaces. Django views ([`api/views.py`](api/views.py)) act as thin controllers that parse HTTP requests, invoke these classes, and map exceptions directly to standard HTTP status codes (`201`, `200`, `400`, `404`, `409`). Both programmatic callers and web clients get identical, reliable behavior.
 
 ### Choice 2: Persistence Strategy (`storage.py` and `db/`)
-* **The Problem**: The application must persist data across restarts using local file storage in the `db/` folder, completely abstracted from the end-user.
-* **Thought Process**: We evaluated options: SQLite vs. custom binary vs. JSON file storage. 
-* **Our Decision**: We chose structured JSON files (`users.json`, `teams.json`, `boards.json`, `tasks.json`) in the `db/` folder:
+* **Context**: The application must persist data across restarts using local file storage in the `db/` folder, completely abstracted from the end-user.
+* **Thought Process**: I evaluated options: SQLite vs. custom binary vs. JSON file storage. 
+* **Design Decision**: I chose structured JSON files (`users.json`, `teams.json`, `boards.json`, `tasks.json`) in the `db/` folder:
   - **Human-Readable & Debuggable**: Facilitates straightforward auditing and inspection.
   - **Atomic File Writes**: To prevent data corruption on partial writes, records are written to a `.tmp` file and atomically replaced via `os.replace`.
   - **Concurrency Safety**: Synchronized using re-entrant thread locks (`threading.RLock`) to guard against race conditions in multi-threaded environments.
   - **Zero Exposure**: Concrete classes and Django views access data strictly through the `Storage` repository interface.
 
 ### Choice 3: Custom Exception Hierarchy (`exceptions.py`)
-* **The Problem**: The specification requires that every API adhere to constraints and raise exceptions for invalid inputs.
+* **Context**: The problem statement requires that every API adhere to constraints and raise exceptions for invalid inputs.
 * **Thought Process**: Standard generic Python exceptions (`Exception`, `ValueError`) lack semantic clarity and make it difficult to determine whether an error represents a client validation mistake, a missing record, or a business rule conflict.
-* **Our Decision**: We created a dedicated domain exception hierarchy:
+* **Design Decision**: I created a dedicated domain exception hierarchy:
   - `ValidationError`: Invalid JSON, missing parameters, length violations (>64 or >128 chars).
   - `DuplicateEntityError`: Uniqueness collisions (usernames, team names, board names, task titles).
   - `EntityNotFoundError`: Lookups on non-existent users, teams, boards, or tasks.
   - `BusinessRuleViolationError`: Domain logic violations (closing a board with incomplete tasks, adding tasks to closed boards, altering immutable usernames, exceeding 50 team members).
 
 ### Choice 4: ASCII Board Dashboard for Export (`out/`)
-* **The Problem**: The prompt asked to *"be creative. Output a presentable view of the board and its tasks with the available data."*
+* **Context**: The problem statement asked to *"be creative. Output a presentable view of the board and its tasks with the available data."*
 * **Thought Process**: Raw JSON dumps or plain CSV exports lack visual clarity and fail the creativity requirement.
-* **Our Decision**: We created an ASCII dashboard that exports to `out/board_<board_id>.txt`. It contains:
+* **Design Decision**: I created an ASCII dashboard that exports to `out/board_<board_id>.txt`. It contains:
   1. Board header with timestamps, team name, and current status.
   2. Summary statistics box (Total Tasks, Open, In-Progress, Completed).
   3. Formatted task cards categorized by workflow column (`[OPEN]`, `[IN_PROGRESS]`, `[COMPLETE]`) with assignees, descriptions, and creation dates.
