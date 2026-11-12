@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+db/*.json
+out/*.txt
+test_db/
+test_out/
+*.zip
+*.sqlite3
+
